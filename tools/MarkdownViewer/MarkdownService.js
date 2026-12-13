@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tsar-md-viewer-v1.0.1';
+const CACHE_NAME = 'tsar-md-viewer-v1.1.0';
 const ASSETS_TO_CACHE = [
   './MarkdownViewer.html',
   './manifest.json',
