@@ -714,6 +714,8 @@ bool JSON_Object::AddValue(const char *Key, JSON_Value **ValueToAdd)
         if (!AddMember(&member))
                 {
                 TERROR(("%s: Unable to add member",ProcName));
+                *ValueToAdd = member->Value;    // Failure: the caller keeps
+                member->Value = NULL;           // ownership of the Value.
                 delete member;
                 return false;
                 }
@@ -788,25 +790,46 @@ JSON_Member& JSON_Object::operator [] (unsigned i)
         return *Members[i];
         }
 
+// -------------------------------------------------------------------
+// ---- JSON_Object::operator = --------------------------------------
+// -----------------------------
+// A copy that cannot be completed throws JSON_Object_Error and leaves
+// this object EMPTY - never a silently short copy.
+//
+// CloneJSONValue() never throws, so the catch only handles a throw
+// from the JSON_Member copy constructor.
+// -------------------------------------------------------------------
+
 JSON_Object& JSON_Object::operator =(JSON_Object &Source)
         {
         static const char *ProcName = "JSON_Object::operator =";
         if (this == &Source) return *this;
         Clear();
-        for (unsigned i=0; i < Source.nMembers; i++)
+        try     {
+                for (unsigned i=0; i < Source.nMembers; i++)
+                        {
+                        JSON_Member *newMember = new JSON_Member(Source[i]);
+                        if (!newMember)
+                                {
+                                TERROR(("%s: Unable to alloc Member: %u",ProcName,i));
+                                throw JSON_Object_Error("Unable to alloc Member");
+                                }
+                        AddMember(&newMember);
+                        if (newMember)
+                                {
+                                TERROR(("%s: Unable to add Member: %u",ProcName,i));
+                                delete newMember;
+                                throw JSON_Object_Error("Unable to add Member");
+                                }
+                        }
+                }
+        catch (...)
                 {
-                JSON_Member *newMember = new JSON_Member(Source[i]);
-                if (!newMember)
-                        {
-                        TERROR(("%s: Unable to alloc Member: %u",ProcName,i));
-                        continue;
-                        }
-                AddMember(&newMember);
-                if (newMember)
-                        {
-                        TERROR(("%s: Unable to add Member: %u",ProcName,i));
-                        delete newMember;
-                        }
+                Clear();
+                free(Members);
+                Members = NULL;
+                maxMembers = 0;
+                throw;
                 }
         return *this;
         }
@@ -1259,13 +1282,39 @@ bool JSON_Member::SetKey(const char *Source, size_t Length)
         return true;
         }
 
+// -------------------------------------------------------------------
+// ---- JSON_Member::operator = --------------------------------------
+// -----------------------------
+// A copy that cannot be completed throws JSON_Object_Error and leaves
+// this member EMPTY - never a silently short copy.
+//
+// See JSON_Object::operator =
+// -------------------------------------------------------------------
+
 JSON_Member& JSON_Member::operator =(JSON_Member &Source)
         {
         static const char *ProcName = "JSON_Member::operator =";
         if (this == &Source) return *this;
         Clear();
-        if (Source.Key) Key = strdup(Source.Key);
-        if (Source.Value) Value = CloneJSONValue(Source.Value);
+        if (Source.Key)
+                {
+                Key = strdup(Source.Key);
+                if (!Key)
+                        {
+                        TERROR(("%s: Unable to alloc Key",ProcName));
+                        throw JSON_Object_Error("Unable to alloc Key");
+                        }
+                }
+        if (Source.Value)
+                {
+                Value = CloneJSONValue(Source.Value);
+                if (!Value)
+                        {
+                        TERROR(("%s: Unable to clone Value",ProcName));
+                        Clear(); // free Key.
+                        throw JSON_Object_Error("Unable to clone Value");
+                        }
+                }
         return *this;
         }
 
@@ -1407,6 +1456,15 @@ JSON_Value* JSON_Value_Array::operator [] (unsigned i)
         return Values[i];
         }
 
+// -------------------------------------------------------------------
+// ---- JSON_Value_Array::operator = ---------------------------------
+// -----------------------------
+// A copy that cannot be completed throws JSON_Object_Error and leaves
+// this array EMPTY - never a silently short copy.
+//
+// See JSON_Object::operator =
+// -------------------------------------------------------------------
+
 JSON_Value_Array& JSON_Value_Array::operator =(JSON_Value_Array &Source)
         {
         static const char *ProcName = "JSON_Value_Array::operator =";
@@ -1418,13 +1476,22 @@ JSON_Value_Array& JSON_Value_Array::operator =(JSON_Value_Array &Source)
                 if (!newValue && Source.Values[i])
                         {
                         TERROR(("%s: Unable to clone Value: %u",ProcName,i));
-                        continue;
+                        Clear();
+                        free(Values);
+                        Values = NULL;
+                        maxValues = 0;
+                        throw JSON_Object_Error("Unable to clone Value");
                         }
                 AddValue(&newValue);
                 if (newValue)
                         {
                         TERROR(("%s: Unable to add Value: %u",ProcName,i));
                         delete newValue;
+                        Clear();
+                        free(Values);
+                        Values = NULL;
+                        maxValues = 0;
+                        throw JSON_Object_Error("Unable to add Value");
                         }
                 }
         return *this;
@@ -1677,12 +1744,29 @@ JSON_Value_String::JSON_Value_String(JSON_Value_String &Source)
         return;
         }
 
+// -------------------------------------------------------------------
+// ---- JSON_Value_Array::operator = ---------------------------------
+// -----------------------------
+// A copy that cannot be completed throws JSON_Object_Error and leaves
+// this string UNCHANGED.
+// -------------------------------------------------------------------
+
 JSON_Value_String& JSON_Value_String::operator =(JSON_Value_String &Source)
         {
+        static const char *ProcName = "JSON_Value_String::operator =";
         if (this == &Source) return *this;
+        char *Copy = NULL;
+        if (Source.string)
+                {
+                Copy = strdup(Source.string);
+                if (!Copy)
+                        {
+                        TERROR(("%s: Unable to alloc string",ProcName));
+                        throw JSON_Object_Error("Unable to alloc string");
+                        }
+                }
         if (string) free(string);
-        if (Source.string) string = strdup(Source.string);
-        else string = NULL;
+        string = Copy;
         return *this;
         }
 
@@ -1777,10 +1861,22 @@ static JSON_Value* CloneJSONValue(JSON_Value *Source)
                 // ---- Add Member / Item to Current Container ----
                 // ------------------------------------------------
                 JSON_Value *rcCopy = NULL;
-                if (Current->isString()) 
+                if (Current->isString())
                         {
+                        // ---------------------------------------------------
+                        // Manual copy to avoid a throw of a copy constructor
+                        // because CloneJSONValue returns NULL, doesn't throw.
+                        // ---------------------------------------------------
                         JSON_Value_String *vString = (JSON_Value_String *)Current;
-                        rcCopy = new JSON_Value_String(*vString);
+                        JSON_Value_String *newString = new JSON_Value_String;
+                        if (newString && vString->string &&
+                            !newString->SetString(vString->string,
+                                                  strlen(vString->string)))
+                                {
+                                delete newString;
+                                newString = NULL;
+                                }
+                        rcCopy = newString;
                         }
                 else if (Current->isNumber())
                         {
@@ -1836,6 +1932,7 @@ static JSON_Value* CloneJSONValue(JSON_Value *Source)
                 if (rcCopy)
                         {
                         TERROR(("%s: AddValue Failed",ProcName));
+                        delete rcCopy;          // Not added: still ours.
                         if (CopyRoot) delete CopyRoot;
                         return NULL;
                         }
@@ -2470,7 +2567,15 @@ static void PrintJSONValue_Sequential(PrintObjectStateJSON &State,
                         }
                 else    {
                         unsigned IndexInParent = Current->GetIndexInParent();
-                        if (State.asJSON && IndexInParent) State.printf(",");
+                        if (State.asJSON && IndexInParent && Current != &Value)
+                                {
+                                // --------------------------------------------
+                                // Print a separator if not the first member or
+                                // element; unless printing a sub-tree, then no
+                                // comma is written when at the top of it.
+                                // --------------------------------------------
+                                State.printf(",");
+                                }
                         if (Depth)
                                 {
                                 JSON_Member *Member = GetValueMember(Current);

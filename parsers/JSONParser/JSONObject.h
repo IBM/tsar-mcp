@@ -237,6 +237,42 @@ char* UnescapeJSONString(const char *Source);
 
 #define FreeUnescapeJSONString FreeEscapeJSONString
 
+// ---------------------------------------------------------------------------
+// ---- UnescapedJSON / EscapedJSON (destructor frees; see Notes IV) --------
+// ---------------------------------------------------------------------------
+
+class UnescapedJSON
+        {
+        private:
+                char *RawString;
+                UnescapedJSON(const UnescapedJSON&);            // No copy:
+                UnescapedJSON& operator=(const UnescapedJSON&); // owns buffer.
+        public:
+                UnescapedJSON(const char *JSONText)
+                        {
+                        RawString = JSONText ? UnescapeJSONString(JSONText)
+                                             : NULL;
+                        }
+                ~UnescapedJSON() {FreeUnescapeJSONString(&RawString);}
+                operator const char* () const {return RawString;}
+        };
+
+class EscapedJSON
+        {
+        private:
+                char *JSONText;
+                EscapedJSON(const EscapedJSON&);                // No copy:
+                EscapedJSON& operator=(const EscapedJSON&);     // owns buffer.
+        public:
+                EscapedJSON(const char *RawString)
+                        {
+                        JSONText = RawString ? EscapeJSONString(RawString)
+                                             : NULL;
+                        }
+                ~EscapedJSON() {FreeEscapeJSONString(&JSONText);}
+                operator const char* () const {return JSONText;}
+        };
+
 /* **************************************************************************
  ****************************************************************************
  Notes:
@@ -339,6 +375,19 @@ char* UnescapeJSONString(const char *Source);
         Use UnescapeJSONString() when you need the raw value.
         Use EscapeJSONString() when building strings for manual JSON output.
 
+        UnescapedJSON / EscapedJSON wrap the two calls; the destructor
+        frees. A NULL source (e.g. a missing member) yields NULL. Hold
+        the object in a named local; pass a const char* to variadic
+        (printf-style) functions, which do not apply the conversion:
+
+                UnescapedJSON RawName(Obj.Find_member_string("name"));
+                const char *Name = RawName;     // Valid while RawName lives.
+
+        DO NOT DO:
+
+                const char *Name = UnescapedJSON(Obj.Find_member_string("name"));
+                // The temporary is destroyed at ';' - Name dangles.
+
         Note: Keys are stored as provided; no escaping is applied 
               automatically. If a key contains special characters, 
               use EscapeJSONString() before inserting it.
@@ -362,6 +411,55 @@ char* UnescapeJSONString(const char *Source);
         AddMember()/AddValue() append. InsertMember()/InsertValue() place
         at a chosen Position; a Position beyond the end clamps to an
         append, which is exactly how the Add forms are expressed.
+
+ VII. Assignment and Copy Constructor Throws
+
+        Copying a JSON_Object, JSON_Member, JSON_Value_Array or
+        JSON_Value_String (copy constructor or operator =) throws
+        JSON_Object_Error if an allocation fails. A copy is never
+        silently short: no dropped members or elements, no NULL Key,
+        no NULL string.
+
+        After a throw:
+
+          JSON_Object, JSON_Member,
+          JSON_Value_Array    - the target is EMPTY (what was copied so
+                                far is released).
+          JSON_Value_String   - the target is UNCHANGED.
+
+        Where a copy constructor throws, no object exists, so nothing
+        leaks; the partial copy is released before the throw.
+
+        The functions that report errors by return value do NOT throw:
+
+          BuildJSONObject()     - returns NULL.
+          Add_member_value()    - returns false (it copies through the
+                                  iterative CloneJSONValue(), which
+                                  returns NULL on failure).
+          Add_member_*(), Add_value_*(), AddMember(), AddValue(),
+          InsertMember(), InsertValue() - return false / NULL.
+
+        Nothing in the library catches this throw. A caller that copies
+        under memory pressure and cannot tolerate termination should
+        catch JSON_Object_Error around the copy:
+
+            try     { JSON_Object Copy = Source; ... }
+            catch (JSON_Object_Error &) { ... }
+
+        Ownership on failure: AddValue(Key,&Value) and AddMember(&Member)
+        set the caller's pointer to NULL only on success. On failure the
+        caller still owns the Value or Member and must delete it.
+
+        --------------------
+
+        Overlap is undefined - like memcpy, not memmove. Assignment
+        Clear()s the target before copying, so the Source must not lie
+        inside the target, nor the target inside the Source:
+
+            Obj = *Obj.Find_member_object("X");     // UNDEFINED.
+
+        Only this == &Source is guarded. To keep a sub-tree, copy it to
+        a temporary first, then assign the temporary.
 
 ******************************************************************************
 **** End Usage Patterns ******************************************************
