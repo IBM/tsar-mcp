@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  */
 //
+// 20261123: Gemini added bounds checking for invalid surrogate pairs.
+//
 
 #ifdef __cplusplus
         #include <stdlib.h>
@@ -470,6 +472,11 @@ size_t UTF16_to_UTF32(u4char_t *Dest,
                                 }
                         unsigned SChar1 = *(const unsigned short*)Source++;
                         SourceLen--;
+                        if (SChar1 < 0xDC00 || SChar1 > 0xDFFF)
+                                {
+                                TERROR(("%s: Invalid Trailing: %X",ProcName,SChar1));
+                                return 0;
+                                }
                         RequiredLen++;
                         if (RequiredLen <= DestLen)
                                 {
@@ -497,7 +504,12 @@ size_t UTF32_to_UTF16(u2char_t *Dest,
                 {
                 unsigned SChar = *(const unsigned*)Source++;
                 SourceLen--;
-                if (SChar < 0x10000)
+                if (SChar >= 0xD800 && SChar <= 0xDFFF)
+                        {
+                        TERROR(("%s: Invalid Surrogate Character (%X)",ProcName,SChar));
+                        return 0;
+                        }
+                else if (SChar < 0x10000)
                         {
                         RequiredLen++;
                         if (RequiredLen <= DestLen) *Dest++ = (u2char_t)SChar;
@@ -539,7 +551,7 @@ size_t UTF8_to_UTF32(u4char_t *Dest,
                 unsigned SChar0 = *(const unsigned char*)Source++;
                 SourceLen--;
                 if (SChar0 < 0x80) DChar = SChar0;
-                else if (SChar0 > 0xBF && SChar0 < 0xE0)
+                else if (SChar0 >= 0xC2 && SChar0 <= 0xDF)
                         {
                         if (SourceLen < 1) 
                                 {
@@ -548,10 +560,15 @@ size_t UTF8_to_UTF32(u4char_t *Dest,
                                 }
                         unsigned SChar1 = *(const unsigned char*)Source++;
                         SourceLen--;
+                        if ((SChar1 & 0xC0) != 0x80)
+                                {
+                                TERROR(("%s: Invalid Continuation Byte (%X)",ProcName,SChar1));
+                                return 0;
+                                }
                         DChar = (u4char_t)(((SChar0 & 0x1F) << 6) | 
                                             (SChar1 & 0x3F));
                         }
-                else if (SChar0 > 0xDF && SChar0 < 0xF0)
+                else if (SChar0 >= 0xE0 && SChar0 <= 0xEF)
                         {
                         if (SourceLen < 2) 
                                 {
@@ -561,11 +578,22 @@ size_t UTF8_to_UTF32(u4char_t *Dest,
                         unsigned SChar1 = *(const unsigned char*)Source++;
                         unsigned SChar2 = *(const unsigned char*)Source++;
                         SourceLen -= 2;
+                        if ((SChar1 & 0xC0) != 0x80 || (SChar2 & 0xC0) != 0x80)
+                                {
+                                TERROR(("%s: Invalid Continuation Byte",ProcName));
+                                return 0;
+                                }
                         DChar = (u4char_t)(((SChar0 & 0x0F) << 12) | 
                                            ((SChar1 & 0x3F) << 6) | 
                                             (SChar2 & 0x3F));
+                        if (DChar < 0x800 || (DChar >= 0xD800 && DChar <= 0xDFFF))
+                                {
+                                TERROR(("%s: Invalid or Overlong Code Point (%X)",ProcName,DChar));
+                                return 0;
+                                }
                         }
-                else    {
+                else if (SChar0 >= 0xF0 && SChar0 <= 0xF4)
+                        {
                         if (SourceLen < 3) 
                                 {
                                 TERROR(("%s: Improper Length",ProcName));
@@ -575,10 +603,26 @@ size_t UTF8_to_UTF32(u4char_t *Dest,
                         unsigned SChar2 = *(const unsigned char*)Source++;
                         unsigned SChar3 = *(const unsigned char*)Source++;
                         SourceLen -= 3;
-                        DChar = (u4char_t)(((SChar0 & 0x0F) << 18) | 
+                        if ((SChar1 & 0xC0) != 0x80 || 
+                            (SChar2 & 0xC0) != 0x80 || 
+                            (SChar3 & 0xC0) != 0x80)
+                                {
+                                TERROR(("%s: Invalid Continuation Byte",ProcName));
+                                return 0;
+                                }
+                        DChar = (u4char_t)(((SChar0 & 0x07) << 18) | 
                                            ((SChar1 & 0x3F) << 12) | 
                                            ((SChar2 & 0x3F) << 6) | 
                                             (SChar3 & 0x3F));
+                        if (DChar < 0x10000 || DChar > 0x10FFFF)
+                                {
+                                TERROR(("%s: Invalid or Overlong Code Point (%X)",ProcName,DChar));
+                                return 0;
+                                }
+                        }
+                else    {
+                        TERROR(("%s: Invalid Leading Byte (%X)",ProcName,SChar0));
+                        return 0;
                         }
                 RequiredLen++;
                 if (RequiredLen <= DestLen) *Dest++ = DChar;
@@ -606,7 +650,7 @@ size_t UTF32_to_UTF8(char *Dest,
                       RequiredLen++;
                       if (RequiredLen <= DestLen) *Dest++ = (char)SChar;
                       }
-               else if (SChar > 0x7F && SChar < 0x800)
+               else if (SChar < 0x800)
                       {
                       RequiredLen += 2;
                       if (RequiredLen <= DestLen)
@@ -614,6 +658,11 @@ size_t UTF32_to_UTF8(char *Dest,
                               *Dest++ = (char)((SChar >> 6) | 0xC0);
                               *Dest++ = (char)((SChar & 0x3F) | 0x80);
                               }
+                      }
+               else if (SChar >= 0xD800 && SChar <= 0xDFFF)
+                      {
+                      TERROR(("%s: Invalid Surrogate Character (%X)",ProcName,SChar));
+                      return 0;
                       }
                else if (SChar < 0x10000)   
                       {
@@ -625,7 +674,8 @@ size_t UTF32_to_UTF8(char *Dest,
                               *Dest++ = (char)((SChar & 0x3F) | 0x80);
                               }
                       }
-               else   {
+               else if (SChar <= 0x10FFFF)
+                      {
                       RequiredLen += 4;
                       if (RequiredLen <= DestLen)
                               {
@@ -634,6 +684,10 @@ size_t UTF32_to_UTF8(char *Dest,
                               *Dest++ = (char)(((SChar >> 6) & 0x3F) | 0x80);
                               *Dest++ = (char)((SChar & 0x3F) | 0x80);
                               }
+                      }
+               else   {
+                      TERROR(("%s: Invalid Character (%X)",ProcName,SChar));
+                      return 0;
                       }
                }
         return RequiredLen;
@@ -662,7 +716,7 @@ size_t UTF8_to_UTF16(u2char_t *Dest,
                                 *Dest++ = (u2char_t)SChar0;
                                 }
                         }
-                else if (SChar0 > 0xBF && SChar0 < 0xE0)
+                else if (SChar0 >= 0xC2 && SChar0 <= 0xDF)
                         {
                         if (SourceLen < 1) 
                                 {
@@ -671,6 +725,11 @@ size_t UTF8_to_UTF16(u2char_t *Dest,
                                 }
                         unsigned SChar1 = *(const unsigned char*)Source++;
                         SourceLen--;
+                        if ((SChar1 & 0xC0) != 0x80)
+                                {
+                                TERROR(("%s: Invalid Continuation Byte (%X)",ProcName,SChar1));
+                                return 0;
+                                }
                         RequiredLen++;
                         if (RequiredLen <= DestLen)
                                 {
@@ -678,7 +737,7 @@ size_t UTF8_to_UTF16(u2char_t *Dest,
                                                       (SChar1 & 0x3F));
                                 }
                         }
-                else if (SChar0 > 0xDF && SChar0 < 0xF0)
+                else if (SChar0 >= 0xE0 && SChar0 <= 0xEF)
                         {
                         if (SourceLen < 2) 
                                 {
@@ -688,15 +747,27 @@ size_t UTF8_to_UTF16(u2char_t *Dest,
                         unsigned SChar1 = *(const unsigned char*)Source++;
                         unsigned SChar2 = *(const unsigned char*)Source++;
                         SourceLen -= 2;
+                        if ((SChar1 & 0xC0) != 0x80 || (SChar2 & 0xC0) != 0x80)
+                                {
+                                TERROR(("%s: Invalid Continuation Byte",ProcName));
+                                return 0;
+                                }
+                        unsigned DChar = ((SChar0 & 0x0F) << 12) |
+                                         ((SChar1 & 0x3F) << 6) |
+                                          (SChar2 & 0x3F);
+                        if (DChar < 0x800 || (DChar >= 0xD800 && DChar <= 0xDFFF))
+                                {
+                                TERROR(("%s: Invalid or Overlong Code Point (%X)",ProcName,DChar));
+                                return 0;
+                                }
                         RequiredLen++;
                         if (RequiredLen <= DestLen)
                                 {
-                                *Dest++ = (u2char_t)(((SChar0 & 0x0F) << 12) |
-                                                     ((SChar1 & 0x3F) << 6) |
-                                                      (SChar2 & 0x3F));
+                                *Dest++ = (u2char_t)DChar;
                                 }
                         }
-                else    {
+                else if (SChar0 >= 0xF0 && SChar0 <= 0xF4)
+                        {
                         if (SourceLen < 3) 
                                 {
                                 TERROR(("%s: Improper Length",ProcName));
@@ -706,10 +777,22 @@ size_t UTF8_to_UTF16(u2char_t *Dest,
                         unsigned SChar2 = *(const unsigned char*)Source++;
                         unsigned SChar3 = *(const unsigned char*)Source++;
                         SourceLen -= 3;
-                        unsigned SChar = ((SChar0 & 0x0F) << 18) | 
+                        if ((SChar1 & 0xC0) != 0x80 || 
+                            (SChar2 & 0xC0) != 0x80 || 
+                            (SChar3 & 0xC0) != 0x80)
+                                {
+                                TERROR(("%s: Invalid Continuation Byte",ProcName));
+                                return 0;
+                                }
+                        unsigned SChar = ((SChar0 & 0x07) << 18) | 
                                          ((SChar1 & 0x3F) << 12) | 
-                                          ((SChar2 & 0x3F) << 6) | 
-                                           (SChar3 & 0x3F);
+                                         ((SChar2 & 0x3F) << 6) | 
+                                          (SChar3 & 0x3F);
+                        if (SChar < 0x10000 || SChar > 0x10FFFF)
+                                {
+                                TERROR(("%s: Invalid or Overlong Code Point (%X)",ProcName,SChar));
+                                return 0;
+                                }
                         unsigned TwentyBits = SChar - 0x10000;
                         unsigned High = TwentyBits >> 10;
                         unsigned Low = TwentyBits & 0x3FF;
@@ -719,6 +802,10 @@ size_t UTF8_to_UTF16(u2char_t *Dest,
                                 *Dest++ = (u2char_t)(0xD800 + High);
                                 *Dest++ = (u2char_t)(0xDC00 + Low);
                                 }
+                        }
+                else    {
+                        TERROR(("%s: Invalid Leading Byte (%X)",ProcName,SChar0));
+                        return 0;
                         }
                 }
         return RequiredLen;
@@ -763,6 +850,11 @@ size_t UTF16_to_UTF8(char *Dest,
                                 *Dest++ = (char)((SChar0 & 0x3F) | 0x80);
                                 }
                         }
+                else if (SChar0 > 0xDBFF)
+                        {
+                        TERROR(("%s: Invalid Leading Surrogate (%X)",ProcName,SChar0));
+                        return 0;
+                        }
                 else    {
                         if (SourceLen < 1) 
                                 {
@@ -771,6 +863,11 @@ size_t UTF16_to_UTF8(char *Dest,
                                 }
                         unsigned SChar1 = *(const unsigned short*)Source++;
                         SourceLen--;
+                        if (SChar1 < 0xDC00 || SChar1 > 0xDFFF)
+                                {
+                                TERROR(("%s: Invalid Trailing Surrogate (%X)",ProcName,SChar1));
+                                return 0;
+                                }
                         unsigned High = (SChar0 - 0xD800) << 10;
                         unsigned Low = (SChar1 - 0xDC00);
                         unsigned SChar = (High | Low) + 0x10000;
