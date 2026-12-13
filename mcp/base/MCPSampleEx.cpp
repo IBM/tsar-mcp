@@ -243,10 +243,10 @@ static MCPInputRequest* MCPSampleJSONBuilder(const char *AIModel,
         Canvas.printf("\"type\":\"text\",");
         if (QuoteContent)
                 {
-                Canvas.printf("\"text\":\"%.*s\"",Content_Length,Content);
+                Canvas.printf("\"text\":\"%.*s\"",(int)Content_Length,Content);
                 }
         else    {
-                Canvas.printf("\"text\":%.*s",Content_Length,Content);
+                Canvas.printf("\"text\":%.*s",(int)Content_Length,Content);
                 }
         Canvas.printf("},");
         Canvas.printf("\"model\":\"%s\",",AIModel);

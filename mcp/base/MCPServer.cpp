@@ -96,12 +96,13 @@ const char** MCPServer_getArgv()
 // **** LevelTrace Redirect **************************************************
 // ***************************************************************************
 
+static Mutex LevelTraceMutex;           // Shared with ReadTraceFile().
+
 static int LevelTraceFileTrace(void *UserPtr,
                                unsigned Level, 
                                const char *Format, 
                                va_list Args)
         {
-        static Mutex LevelTraceMutex;
         static time_t LastTraceTime = 0;
         FILE *LevelTraceFile = (FILE *)UserPtr;
         if (Level > GetMaxTraceLevel()) return 0;
@@ -153,7 +154,7 @@ static int LevelTraceFileTrace(void *UserPtr,
                         Canvas.printf("%s%s%.*s\n",
                                       Tag,
                                       FirstLine ? "" : "  ",
-                                      LineLen,Line);
+                                      (int)LineLen,Line);
                         FirstLine = false;
                         Line = MCP_strtok(Line,&LineLen,"\r\n");
                         }
@@ -181,7 +182,7 @@ static char* ReadTraceFile(bool Tail, size_t ReadLength)
                                                MCPServer_Name,
                                                getpid());
         const char *Filename = TraceNameCanvas.GetBuffer();
-        FILE *in = fopen(Filename,"r");
+        FILE *in = fopen(Filename,"rb");
         if (!in)
                 {
                 TERROR(("%s: Can't Open %s (errno = %u)",ProcName,
@@ -189,8 +190,18 @@ static char* ReadTraceFile(bool Tail, size_t ReadLength)
                                                          errno));
                 return NULL;
                 }
-        fseek(in,0,SEEK_END);
-        size_t FileSize = (size_t)ftell(in);
+        LevelTraceMutex.Take();                 // Size ends on a record.
+        long EndPos = fseek(in,0,SEEK_END) == 0 ? ftell(in) : -1L;
+        LevelTraceMutex.Release();
+        if (EndPos < 0)
+                {
+                TERROR(("%s: Can't size %s (errno = %u)",ProcName,
+                                                         Filename,
+                                                         errno));
+                fclose(in);
+                return NULL;
+                }
+        size_t FileSize = (size_t)EndPos;
         if (!FileSize)
                 {
                 TERROR(("%s: File %s is empty",ProcName,Filename));
@@ -198,6 +209,13 @@ static char* ReadTraceFile(bool Tail, size_t ReadLength)
                 return NULL;
                 }
         size_t BytesToRead = ReadLength < FileSize ? ReadLength : FileSize;
+        size_t Offset = 0;
+        if (Tail && BytesToRead < FileSize)
+                {
+                BytesToRead++;                  // Byte before: on a line start?
+                Offset = FileSize - BytesToRead;
+                }
+        bool Seeked = Offset > 0;
         char *Document = (char *)malloc(BytesToRead+1);
         if (!Document)
                 {
@@ -214,13 +232,7 @@ static char* ReadTraceFile(bool Tail, size_t ReadLength)
                Tail ? "tail" : "head",
                (unsigned)BytesToRead,
                (unsigned)FileSize));
-        if (Tail && BytesToRead < FileSize)
-                {
-                fseek(in,(long)(FileSize - BytesToRead),SEEK_SET);
-                }
-        else    {
-                fseek(in,0,SEEK_SET);
-                }
+        fseek(in,(long)Offset,SEEK_SET);
         size_t nRead = fread(Document,1,BytesToRead,in);
         if (ferror(in))
                 {
@@ -233,6 +245,19 @@ static char* ReadTraceFile(bool Tail, size_t ReadLength)
                 }
         fclose(in);
         Document[nRead] = '\0';
+        if (Seeked)                             // First line is partial.
+                {
+                char *FirstEOL = strchr(Document,'\n');
+                if (FirstEOL)
+                        {
+                        memmove(Document,FirstEOL + 1,strlen(FirstEOL + 1) + 1);
+                        }
+                }
+        else if (BytesToRead < FileSize)        // Last line is partial.
+                {
+                char *LastEOL = strrchr(Document,'\n');
+                if (LastEOL) LastEOL[1] = '\0';
+                }
         return Document;
         }
 
@@ -1789,8 +1814,8 @@ MCPToolInfo_t MCPInternToolInfo[] =
                 // InputSchema {Properties}
                         {
                         "\"nLines\":{\"type\":\"integer\","
-                                    "\"description\":\"Number of lines "
-                                    "to return (default 50)\"}",
+                                    "\"description\":\"Approximate number "
+                                    "of lines to return (default 50)\"}",
                         "\"tail\":{\"type\":\"boolean\","
                                   "\"description\":\"true=read from end "
                                   "(default), false=read from beginning\"}"
@@ -1922,10 +1947,26 @@ static char* MCPtool_readTrace(JSON_Value &idRequest, JSON_Object &Arguments)
                 {
                 nLines = (unsigned)vNLines->int_number;
                 }
+        else if (Arguments.FindMemberValue("nLines"))
+                {
+                TERROR(("%s: nLines is not an integer",ProcName));
+                return FormMCPResponse_Text(&idRequest,
+                                            "Invalid Params: "
+                                            "nLines must be an integer",
+                                            true);
+                }
         JSON_Value_Boolean *vTail = Arguments.Find_member_bool("tail");
         if (vTail)
                 {
                 Tail = vTail->boolean;
+                }
+        else if (Arguments.FindMemberValue("tail"))
+                {
+                TERROR(("%s: tail is not a boolean",ProcName));
+                return FormMCPResponse_Text(&idRequest,
+                                            "Invalid Params: "
+                                            "tail must be a boolean",
+                                            true);
                 }
         if (nLines == 0) nLines = 50;
         if (nLines > 5000) 
@@ -1949,13 +1990,7 @@ static char* MCPtool_readTrace(JSON_Value &idRequest, JSON_Object &Arguments)
         // ---- Trim to line boundaries ----
         // ---------------------------------
         char *Start = TraceFile;
-        if (Tail)
-                {
-                // Skip partial first line.
-                char *FirstEOL = strchr(Start,'\n');
-                if (FirstEOL) Start = FirstEOL + 1;
-                }
-        else if (!Tail)
+        if (!Tail)
                 {
                 // Truncate after nLines.
                 char *Pos = Start;
@@ -2083,10 +2118,10 @@ static char* MCPtool_getPrompt(JSON_Value &idRequest, JSON_Object &Arguments)
         if (!PromptName)
                 {
                 TERROR(("%s: Missing parameter: name", ProcName));
-                return FormMCPResponse_ERROR(&idRequest,
-                                             MCPErrorCode_InvalidParms,
-                                             "Invalid Params",
-                                             "Missing parameter: name");
+                return FormMCPResponse_Text(&idRequest,
+                                            "Invalid Params: "
+                                            "Missing parameter: name",
+                                            true);
                 }
         // -------------------------
         // Retrieve Prompt arguments 
@@ -2102,10 +2137,12 @@ static char* MCPtool_getPrompt(JSON_Value &idRequest, JSON_Object &Arguments)
         if (!PromptResponse)
                 {
                 TDEBUG(("%s: Prompt not found: %s", ProcName,PromptName));
-                return FormMCPResponse_ERROR(&idRequest,
-                                             MCPErrorCode_InvalidParms,
-                                             "Invalid Params",
-                                             "Prompt not found: %s",PromptName);
+                MemoryPrintf ErrMsg;
+                ErrMsg.printf("Invalid Params: Prompt not found: %s. "
+                              "Call listPrompts with no arguments to see "
+                              "all available prompts.",
+                              PromptName);
+                return FormMCPResponse_Text(&idRequest,ErrMsg.GetBuffer(),true);
                 }
         // ----------------------------------
         // Unwrap Handle_prompts_get Response 
@@ -2124,14 +2161,33 @@ static char* MCPtool_getPrompt(JSON_Value &idRequest, JSON_Object &Arguments)
         JSON_Object *ErrorObj = ResponseObj->Find_member_object("error");
         if (ErrorObj)
                 {
-                // ---------------------------------------------
-                // Handle_prompts_get returned an error, forward
-                // ---------------------------------------------
-                TERROR(("%s: Forwarding Handle_prompts_get(%s) Error",
+                JSON_Value_Number *Code = ErrorObj->Find_member_number("code");
+                if (!Code || Code->int_number != MCPErrorCode_InvalidParms)
+                        {
+                        TERROR(("%s: Forwarding Handle_prompts_get(%s) Error",
+                                ProcName,
+                                PromptName));
+                        delete ResponseObj;
+                        return PromptResponse;
+                        }
+                // --------------------------------------------------
+                // Argument errors become tool errors (SEP-1303)
+                // --------------------------------------------------
+                UnescapedJSON RawData(ErrorObj->Find_member_string("data"));
+                const char *Data = RawData;
+                TERROR(("%s: Handle_prompts_get(%s) Invalid Params: %s",
                         ProcName,
-                        PromptName));
+                        PromptName,
+                        Data ? Data : "<none>"));
+                MemoryPrintf ErrMsg;
+                ErrMsg.printf(Data ? "Invalid Params: %s" : "Invalid Params",
+                              Data);
+                char *MCPOutput = FormMCPResponse_Text(&idRequest,
+                                                       ErrMsg.GetBuffer(),
+                                                       true);
+                free(PromptResponse);
                 delete ResponseObj;
-                return PromptResponse; 
+                return MCPOutput;
                 }
         free(PromptResponse);
         // -------------------------------------
@@ -3617,7 +3673,7 @@ int main_mcp_init(int argc, const char *argv[])
                                               MCPServer_Name,
                                               getpid());
                 const char *TraceFilename = Canvas.GetBuffer();
-                LevelTraceFile = fopen(TraceFilename,"w");
+                LevelTraceFile = fopen(TraceFilename,"wb");
                 if (!LevelTraceFile)
                         {
                         fprintf(stderr,"Can't Open: %s\n",TraceFilename);

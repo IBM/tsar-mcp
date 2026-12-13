@@ -392,7 +392,7 @@ Node* ParseJSON_mt(const char *JSONBuffer)
                         TPRINT(("SymbolClass: %u",Item->SymbolClass));
                         TPRINT(("SymbolID:    %u",Item->SymbolID));
                         TPRINT(("NodeID(Ew_): %u",Item->ParserNodeID));
-                        TPRINT(("Token:       %.*s",Item->Length,
+                        TPRINT(("Token:       %.*s",(int)Item->Length,
                                                     Item->String));
                         ShowJSONError(JSONBuffer,strlen(JSONBuffer),ErrorPos);
                         }
