@@ -109,7 +109,7 @@ This repository includes the core SDK framework alongside target-specific MCP se
 
 * **Universal Sampling ([`spellCheck`](./mcp/servers/spellCheck/MCPServer_spellCheck.cpp)):** Demonstrates `MCPSyncSamplerEx`, the hybrid blocking sampler. MCP sampling normally arrives as an asynchronous round trip the aspect must correlate and resume from a handler. `MCPSyncSamplerEx` turns it into a **blocking call on a worker thread**, so an aspect needing several completions issues them in sequence as ordinary straight-line code rather than a chain of callbacks. That same call is client-independent: where `wordArt` uses MCP sampling as the specification defines it, `spellCheck` works even against a client that does not implement sampling at all — falling through to a local agent over ACP, and failing that to an external AI provider. Cancellation reaches all four paths.
 
-* **TSAR-MCP Markdown Viewer ([`MarkdownViewer.html`](./tools/MarkdownViewer/MarkdownViewer.html)):** A self-contained, single-file HTML Markdown viewer. Running entirely in the browser to keep your documents private, it provides syntax highlighting, mathematical KaTeX rendering, a floating Table of Contents, and "save to HTML" and printing functionality. It is perfect for reading the architectural documents in this repository. **[▶ Open the live viewer](https://ibm.github.io/tsar-mcp/tools/MarkdownViewer/MarkdownViewer.html)**
+* **TSAR-MCP Markdown Viewer ([`MarkdownViewer.html`](./tools/MarkdownViewer/MarkdownViewer.html)):** A self-contained, single-file HTML Markdown viewer. Running entirely in the browser to keep your documents private, it provides syntax highlighting, mathematical KaTeX rendering, Mermaid diagrams, a floating Table of Contents, and "save to HTML" and printing functionality. It is perfect for reading the architectural documents in this repository. **[▶ Open the live viewer](https://ibm.github.io/tsar-mcp/tools/MarkdownViewer/MarkdownViewer.html)**
 
 * **REST API Execution ([`cURLExample`](./examples/cURLExample/cURLExample.cpp)):** A standalone utility demonstrating `cURLRunner`, a generic, cancelable REST transport built directly into the `CommonC` foundation. It parses the resulting payload using the native `JSONParser` to facilitate high-performance external API communication without tying into the MCP protocol loop.
 
@@ -133,7 +133,7 @@ This repository is structured as a chronological masterclass in building zero-de
 6. **Tag:** `mcp/stateless_rc/v2.3.0` - Introduces 2026-07-28 stateless protocol RC alongside process control (`popenNT`), generic REST utilities (`cURLRunner`), and custom lifecycle hooks (`NO_MAIN_MCP`).
 7. **Tag:** `mcp/aix_ibmi_port/v2.4.0` - Enterprise Platform Port: Adds native 64-bit IBM XL C/C++ (`xlC`) support for AIX and IBM i (PASE).
 8. **Tag:** `mcp/async_core/v2.5.0` - Introduces `MCPAsyncWork` for object-oriented background work-item dispatch and thread management.
-9. **Current (`main`):** JSON-RPC 2.0 Client Transport, ACP Agent Bridge, and Universal Sync Sampling Support. Not yet tagged — will become `mcp/sampling_client-bridge/v2.6.0`.
+9. **Tag:** `mcp/sync_sampling/v2.6.0` - JSON-RPC 2.0 Client Transport, ACP Agent Bridge, and Universal Sync Sampling Support.
 
 Please see **[ARCHITECTURE_MILESTONES.md](./ARCHITECTURE_MILESTONES.md)** for detailed instructions on how to check out these historical baselines.
 
