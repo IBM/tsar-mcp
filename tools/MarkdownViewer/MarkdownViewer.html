@@ -19,10 +19,10 @@
  <meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
  <title>TSAR-MCP Markdown Viewer (on IBM GitHub)</title>
-  <meta name="description" content="A privacy-first, self-contained local markdown viewer. Read and print markdown (.md) files directly in your browser, or export as html.">
+ <meta name="description" content="A privacy-first, self-contained local markdown viewer. Read and print markdown (.md) files directly in your browser, or export as html.">
  <link rel="manifest" href="manifest.json">
  <link rel="icon" type="image/svg+xml" href="https://ibm.github.io/tsar-mcp/assets/tsar-icon.svg">
- 
+
  <!-- JSON-LD Schema for Google Search -->
  <script type="application/ld+json">
  {
@@ -42,7 +42,7 @@
  }
  </script>
 
-  <!-- Markdown & Highlight.js -->
+ <!-- Markdown & Highlight.js -->
  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js" integrity="sha384-NNQgBjjuhtXzPmmy4gurS5X7P4uTt1DThyevz4Ua0IVK5+kazYQI1W27JHjbbxQz" crossorigin="anonymous"></script>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp" crossorigin="anonymous"></script>
  <!-- highlight.js themes: both SRI-pinned; toggled via the `disabled` property -->
@@ -61,6 +61,7 @@
  :root {
  --bg-body: #ffffff;
  --bg-content: #f9f9f9;
+ --bg-code: #f6f8fa;
  --text-main: #333333;
  --link-color: #0066cc;
  --btn-bg: #eee;
@@ -71,6 +72,7 @@
  body.dark-mode {
  --bg-body: #121212;
  --bg-content: #1e1e1e;
+ --bg-code: #282c34;
  --text-main: #e0e0e0;
  --link-color: #8ab4f8;
  --btn-bg: #333;
@@ -81,50 +83,54 @@
  font-size: var(--base-font-size);
  }
 
- body { 
- font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
- margin: 0; 
+ body {
+ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+ margin: 0;
  padding: 1rem;
  background-color: var(--bg-body);
  color: var(--text-main);
  font-size: 1rem;
  line-height: 1.6;
  transition: background-color 0.3s, color 0.3s;
- display: flex; 
+ display: flex;
  justify-content: center;
  text-size-adjust: 100%;
  -webkit-text-size-adjust: 100%;
  }
 
- .wrapper { 
- width: 100%; 
- max-width: 1100px; 
- display: flex; 
- gap: 2rem; 
- position: relative; 
- }
- 
- main { 
- flex: 1; 
- max-width: 800px; 
- min-width: 0; 
+ .wrapper {
+ width: 100%;
+ max-width: 1100px;
+ display: flex;
+ gap: 2rem;
+ position: relative;
  }
 
- #content { 
- background: var(--bg-content); 
- padding: 1.5rem; 
- border-radius: 8px; 
- margin-top: 0.5rem; 
+ main {
+ flex: 1;
+ max-width: 800px;
+ min-width: 0;
+ }
+
+ #content {
+ background: var(--bg-content);
+ padding: 1.5rem;
+ border-radius: 8px;
+ margin-top: 0.5rem;
  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
- max-width: 100%; 
+ max-width: 100%;
  box-sizing: border-box;
  overflow-wrap: break-word;
  word-break: break-word;
  }
 
+ #content a {
+ color: var(--link-color);
+ }
+
  #toc {
  width: 220px;
- position: sticky; 
+ position: sticky;
  top: 2.5rem;
  height: fit-content;
  max-height: 85vh;
@@ -142,21 +148,72 @@
  #toc .toc-h3 { padding-left: 1.25rem; font-size: 0.85em; }
 
  #content > *:first-child { margin-top: 0 !important; }
- 
- pre { 
- position: relative; 
- max-width: 100%; 
+
+ :not(pre) > code {
+ background: rgba(128, 128, 128, 0.16);
+ padding: 0.1em 0.35em;
+ border-radius: 4px;
+ font-size: 0.9em;
+ }
+
+ pre {
+ position: relative;
+ max-width: 100%;
  overflow-x: auto;
  border-radius: 6px;
+ background: var(--bg-code);
+ border: 1px solid var(--toc-border);
  }
- 
- pre code { 
- padding: 1rem; 
- display: block; 
+
+ pre code {
+ padding: 1rem 4.25rem 1rem 1rem; /* Keep first line clear of the Copy button */
+ display: block;
  font-size: 0.875rem;
  line-height: 1.45;
- white-space: pre-wrap;
- word-break: break-all;
+ white-space: pre;
+ word-break: normal;
+ background: transparent;
+ }
+
+ /* GitHub-style Tables */
+ table {
+ width: 100%;
+ border-collapse: collapse;
+ margin: 1rem 0;
+ display: block;
+ overflow-x: auto;
+ font-size: 0.9rem;
+ }
+
+ th, td {
+ border: 1px solid var(--toc-border);
+ padding: 0.5rem 0.75rem;
+ text-align: left;
+ vertical-align: top;
+ overflow-wrap: normal;
+ word-break: normal;
+ }
+
+ th {
+ font-weight: 600;
+ background: rgba(128, 128, 128, 0.12);
+ }
+
+ tr:nth-child(even) td {
+ background: rgba(128, 128, 128, 0.05);
+ }
+
+ td:first-child, th:first-child {
+ white-space: nowrap;
+ }
+
+ /* GitHub-style Blockquotes */
+ blockquote {
+ margin: 1rem 0;
+ padding: 0 1em;
+ border-left: 0.25em solid var(--toc-border);
+ color: var(--text-main);
+ opacity: 0.85;
  }
 
  /* Mermaid Diagram Container */
@@ -171,7 +228,7 @@
  max-width: 100%;
  height: auto;
  }
- 
+
  img {
  max-width: 100%;
  height: auto;
@@ -179,27 +236,27 @@
  }
 
  .copy-btn {
- position: absolute; 
- top: 0.5rem; 
+ position: absolute;
+ top: 0.5rem;
  right: 0.5rem;
- padding: 0.25rem 0.5rem; 
- font-size: 0.75rem; 
+ padding: 0.25rem 0.5rem;
+ font-size: 0.75rem;
  cursor: pointer;
- background: rgba(128, 128, 128, 0.2); 
+ background: rgba(128, 128, 128, 0.2);
  color: var(--text-main);
- border: 1px solid rgba(128, 128, 128, 0.3); 
+ border: 1px solid rgba(128, 128, 128, 0.3);
  border-radius: 4px;
- opacity: 0.8; 
+ opacity: 0.8;
  transition: opacity 0.2s;
  z-index: 10;
  }
- 
+
  pre:hover .copy-btn,
  .mermaid-wrapper:hover .copy-btn { opacity: 1; }
 
  #controls {
- position: fixed; 
- top: 1rem; 
+ position: fixed;
+ top: 1rem;
  right: 1rem;
  display: flex;
  gap: 0.5rem;
@@ -207,16 +264,16 @@
  }
 
  .control-btn {
- padding: 0.5rem; 
+ padding: 0.5rem;
  cursor: pointer;
- background: var(--btn-bg); 
+ background: var(--btn-bg);
  border: 1px solid #ccc;
  color: var(--text-main);
- border-radius: 50%; 
- width: 2.5rem; 
+ border-radius: 50%;
+ width: 2.5rem;
  height: 2.5rem;
- display: flex; 
- align-items: center; 
+ display: flex;
+ align-items: center;
  justify-content: center;
  font-weight: bold;
  font-size: 1rem;
@@ -232,60 +289,60 @@
  }
 
  #fileControls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ gap: 0.5rem;
+ margin-bottom: 0.5rem;
  }
 
  #fileInput {
-  flex: 1 1 260px;
-  max-width: 500px;
-  font-family: inherit;
+ flex: 0 1 auto;
+ max-width: 100%;
+ font-family: inherit;
  }
 
  @keyframes pulseAttention {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(0, 102, 204, 0.6);
-    border-color: var(--link-color);
-  }
-  50% {
-    box-shadow: 0 0 0 6px rgba(0, 102, 204, 0);
-    background-color: var(--link-color);
-    color: #ffffff;
-  }
+ 0%, 100% {
+   box-shadow: 0 0 0 0 rgba(0, 102, 204, 0.6);
+   border-color: var(--link-color);
+ }
+ 50% {
+   box-shadow: 0 0 0 6px rgba(0, 102, 204, 0);
+   background-color: var(--link-color);
+   color: #ffffff;
+ }
  }
 
  #linkFolderBtn {
-  display: none;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.85rem;
-  font-family: inherit;
-  cursor: pointer;
-  background: var(--btn-bg);
-  color: var(--text-main);
-  border: 1px solid var(--toc-border);
-  border-radius: 4px;
-  white-space: nowrap;
+ display: none;
+ padding: 0.25rem 0.65rem;
+ font-size: 0.85rem;
+ font-family: inherit;
+ cursor: pointer;
+ background: var(--btn-bg);
+ color: var(--text-main);
+ border: 1px solid var(--toc-border);
+ border-radius: 4px;
+ white-space: nowrap;
  }
 
  #linkFolderBtn.needs-folder {
-  display: inline-block;
-  animation: pulseAttention 1.1s ease-in-out 4;
-  border-color: var(--link-color);
+ display: inline-block;
+ animation: pulseAttention 1.1s ease-in-out 4;
+ border-color: var(--link-color);
  }
 
  #linkFolderBtn.linked {
-  display: inline-block;
+ display: inline-block;
  }
 
  #linkFolderBtn:hover {
-  border-color: var(--link-color);
+ border-color: var(--link-color);
  }
 
- @media (max-width: 1000px) { 
- #toc { display: none; } 
+ @media (max-width: 1000px) {
+ #toc { display: none; }
  }
 
  @media (max-width: 768px) {
@@ -300,6 +357,11 @@
  body { background: white !important; color: black !important; font-size: 12pt !important; }
  .wrapper { display: block; }
  #content { background: transparent !important; padding: 0; box-shadow: none; }
+ pre code { white-space: pre-wrap; word-break: break-word; padding-right: 1rem; }
+ table { display: table; overflow: visible; font-size: 9pt; }
+ th, td { border-color: #ccc !important; }
+ td:first-child, th:first-child { white-space: nowrap; }
+ tr { page-break-inside: avoid; }
  }
  </style>
 </head>
@@ -317,7 +379,7 @@
  <main>
  <div id="fileControls">
    <input type="file" id="fileInput" accept=".md, .markdown, .txt" />
-   <button id="linkFolderBtn" title="Relative links detected — Click to set the document root folder">📁 Link Document Root</button>
+   <button id="linkFolderBtn" title="Relative links detected -- click to set the document root folder">📁 Link Document Root</button>
  </div>
  <div id="content">
    <h1><a href="https://github.com/IBM/tsar-mcp" target="_blank" style="text-decoration: none; color: inherit; border-bottom: 2px dashed var(--link-color);">TSAR-MCP</a> Markdown Viewer</h1>
@@ -327,7 +389,7 @@
    <p>Whether loading the Markdown Viewer HTML file off your drive or from GitHub Pages, it always runs entirely client-side in your browser to render Markdown, code syntax, KaTeX math, and Mermaid diagrams.</p>
    <ul>
      <li><strong>Accessibility:</strong> Reachable from anywhere, including mobile devices, and installable as an offline PWA.</li>
-     <li><strong>Features:</strong> Includes floating navigation, light/dark mode, print formatting, and HTML export.</li>
+     <li><strong>Features:</strong> Includes floating navigation, light/dark mode, print formatting, and self-contained HTML export.</li>
      <li><strong>Privacy:</strong> Your Markdown documents never leave your device.</li>
    </ul>
  </div>
@@ -335,8 +397,8 @@
  <nav id="toc">
  <div style="font-weight: bold; margin-bottom: 0.5rem; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px;">Table of Contents</div>
  <ul id="toc-list"></ul>
- 
- <!-- NEW: Unobtrusive TSAR-MCP Backlink -->
+
+ <!-- Unobtrusive TSAR-MCP Backlink -->
  <div style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--toc-border); font-size: 0.75rem; opacity: 0.6;">
    Part of the <a href="https://github.com/IBM/tsar-mcp" target="_blank" style="color: var(--text-main); font-weight: bold;">IBM/tsar-mcp</a> project.
  </div>
@@ -411,7 +473,7 @@
  // Always print with the light theme (dark-on-light, readable ink), then restore the on-screen theme.
  window.addEventListener('beforeprint', () => applyThemes(false));
  window.addEventListener('afterprint', () => applyThemes(document.body.classList.contains('dark-mode')));
- 
+
  const textDecrease = document.getElementById('textDecrease');
  const textIncrease = document.getElementById('textIncrease');
  let currentFontSize = parseInt(localStorage.getItem('fontSizePercentage')) || 100;
@@ -425,35 +487,45 @@
 
  textDecrease.addEventListener('click', () => {
  if (currentFontSize > 75) {
- currentFontSize -= 10;
- updateFontSize();
+   currentFontSize -= 10;
+   updateFontSize();
  }
  });
 
  textIncrease.addEventListener('click', () => {
  if (currentFontSize < 200) {
- currentFontSize += 10;
- updateFontSize();
+   currentFontSize += 10;
+   updateFontSize();
  }
  });
 
  if (localStorage.getItem('theme') === 'dark') {
- document.body.classList.add('dark-mode');
- applyHljsTheme(true);
- btn.textContent = '☀️';
+   document.body.classList.add('dark-mode');
+   applyHljsTheme(true);
+   btn.textContent = '☀️';
  }
 
  btn.addEventListener('click', () => {
- const isDark = document.body.classList.toggle('dark-mode');
- applyThemes(isDark);
- btn.textContent = isDark ? '☀️' : '🌙';
- localStorage.setItem('theme', isDark ? 'dark' : 'light');
+   const isDark = document.body.classList.toggle('dark-mode');
+   applyThemes(isDark);
+   btn.textContent = isDark ? '☀️' : '🌙';
+   localStorage.setItem('theme', isDark ? 'dark' : 'light');
  });
 
-// Convert all temporary blob: images inside a cloned container into permanent Base64 data: URIs
+ // Convert all temporary blob: images inside a cloned container into permanent Base64 data: URIs
+ // Temporarily render Mermaid in light theme so exported dark-on-light HTML stays legible
  async function buildSelfContainedContentHtml() {
+   const wasDark = document.body.classList.contains('dark-mode');
+   if (wasDark) {
+     await renderMermaidDiagrams(false);
+   }
+
    const clone = document.getElementById('content').cloneNode(true);
    clone.querySelectorAll('.copy-btn').forEach(b => b.remove());
+
+   if (wasDark) {
+     await renderMermaidDiagrams(true);
+   }
 
    const blobImages = Array.from(clone.querySelectorAll('img')).filter(img =>
      img.src && img.src.startsWith('blob:')
@@ -503,10 +575,20 @@
  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
  <style>
  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; padding: 1rem; max-width: 800px; margin: 0 auto; color: #333; }
- pre { background: #f4f4f4; padding: 1rem; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+ a { color: #0066cc; }
+ :not(pre) > code { background: rgba(128, 128, 128, 0.16); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
+ pre { background: #f6f8fa; border: 1px solid #ddd; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+ pre code { white-space: pre; word-break: normal; background: transparent; padding: 0; }
+ table { width: 100%; border-collapse: collapse; margin: 1rem 0; display: block; overflow-x: auto; font-size: 0.9rem; }
+ th, td { border: 1px solid #ddd; padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; word-break: normal; overflow-wrap: normal; }
+ th { font-weight: 600; background: #f6f8fa; }
+ tr:nth-child(even) td { background: #f9f9f9; }
+ td:first-child, th:first-child { white-space: nowrap; }
+ blockquote { margin: 1rem 0; padding: 0 1em; border-left: 0.25em solid #ddd; color: #555; }
  img, svg { max-width: 100%; height: auto; }
  .mermaid-wrapper { text-align: center; margin: 1rem 0; }
  .katex-display { overflow-x: auto; overflow-y: hidden; }
+ @media print { pre code { white-space: pre-wrap; word-break: break-word; } table { display: table; overflow: visible; font-size: 9pt; } tr { page-break-inside: avoid; } }
  </style>
 </head>
 <body>
@@ -525,7 +607,7 @@ ${content}
    URL.revokeObjectURL(url);
  });
 
- // --- Relative Asset & Document Resolution (Option 1: showDirectoryPicker) ---
+ // --- Relative Asset & Document Resolution (showDirectoryPicker) ---
  let rootDirHandle = null;
  let currentFileName = null;
  let currentBaseSegments = [];
@@ -581,7 +663,7 @@ ${content}
    return await curr.getFileHandle(segments[segments.length - 1]);
  }
 
-async function resolveRelativeAssets() {
+ async function resolveRelativeAssets() {
    const contentDiv = document.getElementById('content');
    const folderBtn = document.getElementById('linkFolderBtn');
    const images = Array.from(contentDiv.querySelectorAll('img'));
@@ -676,11 +758,10 @@ async function resolveRelativeAssets() {
    }
  });
 
- // --- REFACTORED: Extracted render logic to handle both manual uploads and OS file handling ---
  async function renderMarkdownContent(markdownText) {
    const contentDiv = document.getElementById('content');
    contentDiv.innerHTML = marked.parse(markdownText);
-   
+
    // Render KaTeX math equations
    renderMathInElement(contentDiv, {
      delimiters: [
@@ -695,11 +776,11 @@ async function resolveRelativeAssets() {
    const tocList = document.getElementById('toc-list');
    tocList.innerHTML = '';
    const headings = contentDiv.querySelectorAll('h1, h2, h3');
-   
+
    headings.forEach((h, index) => {
      const id = `nav-${index}`;
      h.id = id;
-     
+
      const li = document.createElement('li');
      li.className = `toc-${h.tagName.toLowerCase()}`;
      const a = document.createElement('a');
@@ -708,6 +789,12 @@ async function resolveRelativeAssets() {
      li.appendChild(a);
      tocList.appendChild(li);
    });
+
+   // Set browser tab & print-to-PDF title from the first H1, falling back to the filename
+   const firstH1 = contentDiv.querySelector('h1');
+   const docTitle = (firstH1 && firstH1.textContent.trim())
+     || (currentFileName ? currentFileName.replace(/\.(md|markdown|txt)$/i, '') : '');
+   document.title = docTitle || 'TSAR-MCP Markdown Viewer (on IBM GitHub)';
 
    document.querySelectorAll('pre').forEach(block => {
      const button = document.createElement('button');
@@ -740,7 +827,7 @@ async function resolveRelativeAssets() {
    await resolveRelativeAssets();
  }
 
-document.getElementById('fileInput').addEventListener('change', function(event) {
+ document.getElementById('fileInput').addEventListener('change', function(event) {
    const file = event.target.files[0];
    if (!file) return;
 
@@ -777,13 +864,13 @@ document.getElementById('fileInput').addEventListener('change', function(event) 
  if ('launchQueue' in window) {
    window.launchQueue.setConsumer(async (launchParams) => {
      if (!launchParams.files.length) return;
-     
+
      const fileHandle = launchParams.files[0];
      const file = await fileHandle.getFile();
      const contents = await file.text();
      currentFileName = file.name;
      currentBaseSegments = [];
-     
+
      renderMarkdownContent(contents);
    });
  }
