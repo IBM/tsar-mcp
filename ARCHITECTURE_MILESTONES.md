@@ -4,6 +4,17 @@ Because the TSAR ecosystem contains a legacy database utility alongside a modern
 
 If you are trying to understand the architecture, do not start on the `main` branch. The `main` branch contains highly optimized, asynchronous code. Instead, clone the specific milestone tags below to learn the architecture step-by-step.
 
+## How to Clone a Milestone
+
+To keep your workspace clean and avoid downloading the entire repository history, use a "shallow clone" to pull down only the exact files for the milestone you want to study:
+
+```bash
+# Example: Cloning the Teaching Baseline
+git clone --branch refs/tags/mcp/teaching/v1.0.0 --depth 1 https://github.com/IBM/tsar-mcp.git
+```
+
+*(Note: This places your local repository in a "detached HEAD" state, which is perfectly safe and expected for reading and compiling historical code).*
+
 ## 🌐 Model Context Protocol (`mcp/`)
 
 These tags trace the evolution of the TSAR-MCP framework from a raw sequential baseline to a high-performance asynchronous runtime. 
@@ -20,14 +31,13 @@ These tags trace the evolution of the TSAR-MCP framework from a raw sequential b
 | **`mcp/async_core/v2.5.0`** | **Async Core & Thread Work-Item Framework:** Introduces `MCPAsyncWork`, providing structured long-running MCP request lifecycle management and cancellation handling (`AbortWork`). Builds on the raw deferred-response pattern of `v2.0.0`. Includes cancellable child-process execution (`pabortNT`, now effective on Unix) demonstrated by the `netstat` aspect, plus process-execution, queue/timer, and cURL header hardening. |
 | **`mcp/sync_sampling/v2.6.0`** | **Client Transport, RPC Correlation, and Universal Sync Sampling Framework:** Introduces `mcp/client/` containing `XCPClient` (stdio pipe transport), `RPCClient` (JSON-RPC 2.0 correlation), `MCPClient`, and `ACPClient` (Agent Context Protocol). Expands `MCPSyncSamplerEx` into a 4-engine hybrid sampler capable of transparently routing blocking LLM requests across MCP client sampling, 2026-07-28 MRTR, local ACP agent sub-processes (e.g. IBM Bob), and external AI REST endpoints. |
 
-### How to Clone an MCP Milestone
-To keep your workspace clean and avoid downloading the entire repository history, use a "shallow clone" to pull down only the exact files for the milestone you want to study:
+## 🛠️ Tools (`tools/`)
 
-```bash
-# Example: Cloning the Teaching Baseline
-git clone --branch refs/tags/mcp/teaching/v1.0.0 --depth 1 https://github.com/IBM/tsar-mcp.git
-```
-*(Note: This places your local repository in a "detached HEAD" state, which is perfectly safe and expected for reading and compiling historical code).*
+Standalone utilities built on the `CommonC` and `JSONParser` foundation that operate outside the MCP protocol loop.
+
+| Tag | Architectural Milestone |
+| :--- | :--- |
+| **`tools/eliza/v1.0.0`** | **`AIGoogleSteps` & ELIZA 1966 vs. 2026 CLI:** Introduces `AIGoogleSteps`, a reusable multi-turn REST conversation layer (`GoogleAI_Step0` / `GoogleAI_StepN`) built on `cURLRunner` and `JSONParser` where the in-memory `JSON_Object` serves directly as the resumable session transcript. Demonstrated by **`AI-Eliza`**, a standalone CLI with atomic JSON persistence and the reference implementation for [*ELIZA 1966 vs. 2026*](https://doi.org/10.5281/zenodo.25427555), a companion to [*Affective Persistence and Behavioral Continuity in Large Language Models*](https://doi.org/10.5281/zenodo.21816567). |
 
 ---
 
