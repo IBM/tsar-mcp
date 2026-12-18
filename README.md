@@ -119,6 +119,8 @@ This repository includes the core SDK framework alongside target-specific MCP se
 
 * **Asynchronous System Execution & Cancellation ([`netstat`](./mcp/servers/netstat/MCPServer_netstat.cpp)):** Demonstrates `MCPAsyncWork` by executing long-running system commands (`netstat` on Linux/AIX, PowerShell on Windows) on worker threads. Illustrates real-world process cancellation by binding `AbortWork()` to `pabortNT()` to terminate slow DNS resolutions when receiving a `notifications/cancelled` notification.
 
+* **Multi-Turn AI Conversations (`AIGoogleSteps` via [`AI-Eliza`](./tools/Eliza/AI-Eliza.cpp)):** Zero-dependency C++ layer for stateful Google Generative Language API conversations outside the MCP loop. The returned `JSON_Object` *is* the wire-ready transcript, so persistence and resume are a single `WriteJSON`/`ReadJSON` call (with automatic rollback on failed turns). Demonstrated by **`AI-Eliza`**, contrasting a 1966 Rogerian baseline against a 2026 integrative companion ([DOI: 10.5281/zenodo.21816567](https://doi.org/10.5281/zenodo.21816567)). See [`tools/Eliza/README.md`](./tools/Eliza/README.md).
+
 **Enterprise Roadmap:** Because the framework compiles to a highly efficient native binary, future milestones will introduce heavy-duty enterprise aspects. This includes modules like **SAP Control (`sapControl`)**, which will allow LLMs to monitor processes and edit profiles across an SAP landscape using native commands, entirely eliminating the need for heavy SOAP gateways or third-party agents.
 
 ## 🗺️ Exploring this Repository (Learning Path)
@@ -134,6 +136,7 @@ This repository is structured as a chronological masterclass in building zero-de
 7. **Tag:** `mcp/aix_ibmi_port/v2.4.0` - Enterprise Platform Port: Adds native 64-bit IBM XL C/C++ (`xlC`) support for AIX and IBM i (PASE).
 8. **Tag:** `mcp/async_core/v2.5.0` - Introduces `MCPAsyncWork` for object-oriented background work-item dispatch and thread management.
 9. **Tag:** `mcp/sync_sampling/v2.6.0` - JSON-RPC 2.0 Client Transport, ACP Agent Bridge, and Universal Sync Sampling Support.
+10. **Tag:** `tools/eliza/v1.0.0` - Standalone ELIZA 1966 vs. 2026 CLI (`AI-Eliza`) and `AIGoogleSteps` multi-turn REST conversation layer ([DOI: 10.5281/zenodo.21816567](https://doi.org/10.5281/zenodo.21816567)).
 
 Please see **[ARCHITECTURE_MILESTONES.md](./ARCHITECTURE_MILESTONES.md)** for detailed instructions on how to check out these historical baselines.
 

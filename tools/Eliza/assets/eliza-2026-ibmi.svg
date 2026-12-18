@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="420" viewBox="0 0 1125 420" xml:space="preserve" role="img" aria-labelledby="title">
+  <title id="title">AI-Eliza -mode 2026 in a QP2TERM session on IBM i (recreated from a 5250 screen capture)</title>
+  <style>
+    text { font-family: 'IBM Plex Mono', Consolas, 'DejaVu Sans Mono', 'Liberation Mono', Menlo, 'Courier New', monospace; font-size: 14px; fill: #3EE63E; white-space: pre; }
+    .white { fill: #FFFFFF; }
+    line { stroke: #3EE63E; stroke-width: 1; }
+  </style>
+  <rect width="1125" height="420" rx="6" fill="#000000"/>
+  <text class="white" x="562.5" y="24" text-anchor="middle">/QOpenSys/usr/bin/-sh</text>
+  <text x="12" y="60">&gt; build/Release/AI-Eliza -action Eliza -mode 2026</text>
+  <text x="12" y="78">  INFO:  Experimental Platform: gemini-4-argon</text>
+  <text x="12" y="96">  INFO:  Eliza Mode: 2026</text>
+  <text x="12" y="114">  INFO:  ------------------------------------</text>
+  <text x="12" y="132">  ELIZA: How do you do? Please tell me your problem.</text>
+  <text x="12" y="150">  (Enter "bye", "quit", or "exit" to end the session.)</text>
+  <text x="12" y="186">  YOU:</text>
+  <text x="12" y="204">&gt; Hi, I'm Eric</text>
+  <text x="12" y="222">  ELIZA: It's warm to meet you, Eric. What is sitting with you today as we begin?</text>
+  <text x="12" y="258">  YOU:</text>
+  <text x="12" y="276">&gt; I'm trying to test AI-Eliza.cpp on IBM i</text>
+  <text x="12" y="294">  ELIZA: Bringing a C++ project onto IBM i takes real focus and curiosity. How is the testing treating you so far is it flowing smo</text>
+  <text x="12" y="312">  othly, or testing your patience?</text>
+  <text x="12" y="348">  YOU:</text>
+  <text x="12" y="384">===&gt; <tspan class="white">_</tspan></text>
+  <line x1="52" y1="388.5" x2="1113" y2="388.5"/>
+  <line x1="12" y1="406.5" x2="1113" y2="406.5"/>
+</svg>

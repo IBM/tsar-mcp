@@ -1,2 +1,6 @@
 # Build artifacts
 build/
+
+# AI-Eliza session transcripts
+ElizaSession*.json
+*.json.tmp
