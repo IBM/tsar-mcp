@@ -155,9 +155,15 @@ bool cURLRunner::Run(const char *Options,
         CancelHandleCS.Take();
         CancelHandle = NULL;
         CancelHandleCS.Release();
-        pcloseNT(out);
+        int ExitCode = pcloseNT(out);   // Unix: a failed exec surfaces only here.
         cURLout = cURLCanvas.AquireBuffer();
-        return !Canceled;
+        if (Canceled) return false;
+        if (ExitCode != 0)
+                {
+                TERROR(("%s: %s exited with %d",ProcName,cURLExe,ExitCode));
+                return false;
+                }
+        return true;
         }
 
 // *********************************
